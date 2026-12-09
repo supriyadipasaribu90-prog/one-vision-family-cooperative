@@ -1,5 +1,4 @@
 
-
 name: Build ONE VISION APK
 
 on:
@@ -21,29 +20,23 @@ jobs:
 
       - name: Extract Android project
         run: |
-          mkdir -p project-src
-          unzip -q ONE_VISION_ANDROID_APK_PROJECT.zip -d project-src
+          mkdir -p "$GITHUB_WORKSPACE/project-src"
+          unzip -q "$GITHUB_WORKSPACE/ONE_VISION_ANDROID_APK_PROJECT.zip" \
+            -d "$GITHUB_WORKSPACE/project-src"
 
-          echo "Isi folder hasil extract:"
-          find project-src -maxdepth 3 -type f | head -100
+          SETTINGS=$(find "$GITHUB_WORKSPACE/project-src" \
+            -type f \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit)
 
-          PROJECT_DIR=$(find project-src -type f -name settings.gradle -print -quit | xargs -r dirname)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            APP_GRADLE=$(find project-src -type f -path '*/app/build.gradle' -print -quit)
-
-            if [ -n "$APP_GRADLE" ]; then
-              PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
-            fi
-          fi
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Folder proyek Android tidak ditemukan!"
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle tidak ditemukan!"
             exit 1
           fi
 
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Proyek ditemukan: $PROJECT_DIR"
+
+          echo "Lokasi proyek: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -65,23 +58,20 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-   
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
-          echo "Mencari file APK..."
-          APK=$(find "$PROJECT_DIR" -type f -name "*.apk" | head -n 1)
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ -z "$APK" ]; then
-            echo "ERROR: File APK tidak ditemukan!"
-            echo "Isi folder outputs:"
-            find "$PROJECT_DIR" -type f | grep outputs || true
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK tidak ditemukan!"
+            find "$PROJECT_DIR" -type f -name "*.apk"
             exit 1
           fi
 
-          echo "APK ditemukan: $APK"
+          echo "APK berhasil ditemukan: $APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Upload APK
@@ -90,5 +80,3 @@ jobs:
           name: ONE-VISION-FAMILY-COOPERATIVE-APK
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
-
-
