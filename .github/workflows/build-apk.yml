@@ -1,4 +1,5 @@
 
+
 name: Build ONE VISION APK
 
 on:
@@ -20,7 +21,29 @@ jobs:
 
       - name: Extract Android project
         run: |
+          mkdir -p project-src
           unzip -q ONE_VISION_ANDROID_APK_PROJECT.zip -d project-src
+
+          echo "Isi folder hasil extract:"
+          find project-src -maxdepth 3 -type f | head -100
+
+          PROJECT_DIR=$(find project-src -type f -name settings.gradle -print -quit | xargs -r dirname)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            APP_GRADLE=$(find project-src -type f -path '*/app/build.gradle' -print -quit)
+
+            if [ -n "$APP_GRADLE" ]; then
+              PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+            fi
+          fi
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Folder proyek Android tidak ditemukan!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Proyek ditemukan: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -37,18 +60,30 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
+
       - name: Install Android SDK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: |
-          cd project-src/ONE_VISION_ANDROID_PROJECT
+          cd "$PROJECT_DIR"
           gradle assembleDebug
+
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK tidak ditemukan!"
+            exit 1
+          fi
+
+          echo "APK berhasil dibuat: $APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ONE-VISION-FAMILY-COOPERATIVE-APK
-          path: project-src/ONE_VISION_ANDROID_PROJECT/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
+
