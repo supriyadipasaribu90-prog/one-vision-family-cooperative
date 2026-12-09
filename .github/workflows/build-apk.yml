@@ -65,19 +65,23 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+   
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
-          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          echo "Mencari file APK..."
+          APK=$(find "$PROJECT_DIR" -type f -name "*.apk" | head -n 1)
 
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK tidak ditemukan!"
+          if [ -z "$APK" ]; then
+            echo "ERROR: File APK tidak ditemukan!"
+            echo "Isi folder outputs:"
+            find "$PROJECT_DIR" -type f | grep outputs || true
             exit 1
           fi
 
-          echo "APK berhasil dibuat: $APK"
+          echo "APK ditemukan: $APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Upload APK
@@ -86,4 +90,5 @@ jobs:
           name: ONE-VISION-FAMILY-COOPERATIVE-APK
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
+
 
